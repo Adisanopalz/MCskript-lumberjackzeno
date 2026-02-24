@@ -1,0 +1,214 @@
+# ==================================================
+# SCRIPT LUMBERJACK (PENEBANG POHON)
+# Update: Fitur Toggle, Bypass Jongkok, UI Action Bar
+# Update: Options (Konfigurasi Mudah) & Lucky Drop (Gacha)
+# Update UI: Sistem Leveling, EXP Visual Bar, & Epic VFX!
+# Update: Passive Skill Gacha, Menu /lj stats, & Data Tracking!
+# Update BARU: Auto-Reboisasi, Sistem Gelar, & Liat Stats Orang Lain!
+# ==================================================
+
+# --------------------------------------------------
+# BAGIAN KONFIGURASI (Silakan ubah sesuai selera)
+# --------------------------------------------------
+options:
+    max_blok: 50                 # Maksimal kayu yang hancur ke atas
+    jeda_hancur: 3 ticks         # Kecepatan hancurnya (semakin kecil, semakin cepat)
+    suara_hancur: "block.wood.break" # Suara saat kayu hancur
+    
+    # Konfigurasi Lucky Drop (Harta Karun)
+    peluang_lucky_drop: 5        # Persentase peluang DASAR dapat hadiah (5 = 5%)
+    item_hadiah: emerald         # Item yang didapat (bisa diganti diamond, gold_ingot, dll)
+    minimal_kayu_gacha: 5        # Minimal kayu yang ditebang untuk bisa dapat gacha
+    
+    # Konfigurasi Leveling & RPG
+    xp_per_kayu: 2               # Berapa XP yang didapat per 1 blok kayu
+    hadiah_level_up: diamond     # Hadiah saat pemain naik level Lumberjack
+    bonus_gacha_per_level: 0.5   # Tambahan % peluang gacha tiap naik 1 level
+    
+    # Konfigurasi Auto-Reboisasi
+    fitur_reboisasi: true        # Ubah ke false jika tidak ingin otomatis menanam bibit
+# --------------------------------------------------
+
+# Command Menu & Toggle 
+# [UPDATE] Menambahkan argumen offline player agar bisa mengecek orang lain
+command /lumberjack [<text>] [<offline player>]:
+    description: Menu utama Lumberjack
+    aliases: /lj
+    trigger:
+        # Jika pemain mengetik "/lj stats"
+        if arg-1 is "stats" or "info":
+            
+            # [BARU] Menentukan target pemain (Diri sendiri atau orang lain)
+            set {_target} to player
+            if arg-2 is set:
+                set {_target} to arg-2
+                
+            set {_uuid} to {_target}'s uuid
+            
+            # Mengambil data berdasarkan UUID target
+            set {_lvl} to {lumberjack::level::%{_uuid}%}
+            if {_lvl} is not set:
+                set {_lvl} to 1
+            set {_xp} to {lumberjack::xp::%{_uuid}%}
+            if {_xp} is not set:
+                set {_xp} to 0
+            set {_total_kayu} to {lumberjack::total_kayu::%{_uuid}%}
+            if {_total_kayu} is not set:
+                set {_total_kayu} to 0
+                
+            # Menentukan Gelar berdasarkan Level Target
+            set {_gelar} to "&7🪵 Pemula"
+            if {_lvl} >= 10:
+                set {_gelar} to "&a🪓 Penebang Ahli"
+            if {_lvl} >= 25:
+                set {_gelar} to "&b🌳 Juragan Kayu"
+            if {_lvl} >= 50:
+                set {_gelar} to "&d🌟 Master Penebang"
+            if {_lvl} >= 100:
+                set {_gelar} to "&6&l👑 DEWA POHON"
+                
+            # Menampilkan UI Statistik di Chat
+            send "" to player
+            send "&8&m===================================" to player
+            send "  &6&l🪵 STATISTIK LUMBERJACK 🪵" to player
+            send "" to player
+            send "  &7Nama Penebang : &a%{_target}%" to player
+            send "  &7Gelar Saat Ini: %{_gelar}%" to player
+            send "  &7Level Mastery : &eLv. %{_lvl}%" to player
+            send "  &7Total EXP     : &b%{_xp}% XP" to player
+            send "  &7Total Ditebang: &c%{_total_kayu}% Blok Kayu" to player
+            send "&8&m===================================" to player
+            send "" to player
+            play sound "ui.button.click" to player
+            stop
+
+        # Jika tidak pakai argumen, jalankan fitur Toggle On/Off
+        if arg-1 is not set:
+            if {lumberjack::status::%player's uuid%} is not set:
+                set {lumberjack::status::%player's uuid%} to true
+                
+            if {lumberjack::status::%player's uuid%} is true:
+                set {lumberjack::status::%player's uuid%} to false
+                send action bar "&8[&c&l!&8] &fMode Lumberjack &cDimatikan" to player
+                play sound "block.note_block.bass" to player
+            else:
+                set {lumberjack::status::%player's uuid%} to true
+                send action bar "&8[&a&l!&8] &fMode Lumberjack &aDiaktifkan" to player
+                play sound "block.note_block.pling" to player
+
+on break:
+    # 1. Mengecek apakah pemain sedang memegang kapak (axe)
+    set {_tool} to "%type of player's tool%"
+    if {_tool} does not contain "axe":
+        stop
+    if {_tool} contains "pick":
+        stop
+        
+    # 2. Mengecek apakah blok yang dihancurkan adalah kayu
+    set {_blocktype} to "%type of event-block%"
+    if {_blocktype} contains "log" or "stem":
+    
+        if {lumberjack::status::%player's uuid%} is false:
+            stop 
+            
+        if player is sneaking:
+            stop
+            
+        set {_loc} to location of event-block
+        set {_awal_loc} to location of event-block # Menyimpan lokasi untuk reboisasi
+        set {_jumlah_kayu} to 1
+        set {_xp_didapat} to {@xp_per_kayu}
+        
+        # Loop untuk menghancurkan blok ke atas
+        loop {@max_blok} times:
+            set {_loc} to block above {_loc}
+            
+            set {_checktype} to "%type of block at {_loc}%"
+            if {_checktype} contains "log" or "stem":
+                wait {@jeda_hancur}
+                play sound {@suara_hancur} with volume 0.5 and pitch 1.2 at {_loc}
+                show 2 smoke at {_loc}
+                
+                break block at {_loc} naturally using player's tool
+                
+                damage player's tool by 1
+                add 1 to {_jumlah_kayu}
+                add {@xp_per_kayu} to {_xp_didapat} 
+            else:
+                stop loop
+                
+        if {_jumlah_kayu} > 1:
+            # SFX "Ding" menandakan proses tebang runtuh selesai
+            play sound "entity.experience_orb.pickup" with volume 0.8 and pitch 1.5 to player
+            
+            # FITUR AUTO-REBOISASI (Menanam bibit)
+            if {@fitur_reboisasi} is true:
+                set {_bawah} to block below {_awal_loc}
+                set {_typebawah} to "%type of {_bawah}%"
+                # Cek apakah blok di bawahnya adalah tanah/rumput
+                if {_typebawah} contains "dirt" or "grass" or "podzol" or "mud" or "mycelium":
+                    wait 10 ticks
+                    
+                    # Deteksi jenis kayu untuk menanam bibit yang sesuai
+                    set {_sapling} to oak sapling
+                    if {_blocktype} contains "spruce":
+                        set {_sapling} to spruce sapling
+                    else if {_blocktype} contains "birch":
+                        set {_sapling} to birch sapling
+                    else if {_blocktype} contains "jungle":
+                        set {_sapling} to jungle sapling
+                    else if {_blocktype} contains "acacia":
+                        set {_sapling} to acacia sapling
+                    else if {_blocktype} contains "dark oak":
+                        set {_sapling} to dark oak sapling
+                        
+                    # Tanam bibit
+                    set block at {_awal_loc} to {_sapling}
+                    play sound "block.grass.place" at {_awal_loc}
+                    show 3 happy villager at {_awal_loc}
+
+            # Menambahkan total kayu seumur hidup ke database
+            add {_jumlah_kayu} to {lumberjack::total_kayu::%player's uuid%}
+            
+            if {lumberjack::level::%player's uuid%} is not set:
+                set {lumberjack::level::%player's uuid%} to 1
+                set {lumberjack::xp::%player's uuid%} to 0
+                
+            add {_xp_didapat} to {lumberjack::xp::%player's uuid%}
+            set {_target_xp} to {lumberjack::level::%player's uuid%} * 100
+            
+            # Sistem NAIK LEVEL
+            if {lumberjack::xp::%player's uuid%} >= {_target_xp}:
+                remove {_target_xp} from {lumberjack::xp::%player's uuid%}
+                add 1 to {lumberjack::level::%player's uuid%}
+                
+                strike lightning effect at player
+                play sound "ui.toast.challenge_complete" to player
+                play sound "entity.player.levelup" with volume 1.0 and pitch 0.5 to player
+                
+                send title "&e&lLEVEL UP!" with subtitle "&fLumberjack Mastery naik ke &aLevel %{lumberjack::level::%player's uuid%}%&f!" to player for 4 seconds
+                drop 1 of {@hadiah_level_up} at player
+                send "&8[&6&lLumberjack&8] &eSelamat! Kamu naik level dan mendapatkan hadiah!" to player
+            
+            # Kalkulasi Visual Progress Bar
+            set {_persen_bulat} to round(({lumberjack::xp::%player's uuid%} / {_target_xp}) * 10)
+            set {_bar} to ""
+            loop 10 times:
+                if loop-number <= {_persen_bulat}:
+                    set {_bar} to "%{_bar}%&a■"
+                else:
+                    set {_bar} to "%{_bar}%&7■"
+                    
+            # Update Action Bar UI
+            send action bar "&8[&6Lv.%{lumberjack::level::%player's uuid%}%&8] &a%{_jumlah_kayu}% Kayu &f| &8[&f%{_bar}%&8] &f| &b+%{_xp_didapat}% XP" to player
+            
+            # PASSIVE SKILL: GACHA BERDASARKAN LEVEL
+            if {_jumlah_kayu} >= {@minimal_kayu_gacha}:
+                set {_level_pemain} to {lumberjack::level::%player's uuid%}
+                set {_bonus_peluang} to ({_level_pemain} - 1) * {@bonus_gacha_per_level}
+                set {_total_peluang} to {@peluang_lucky_drop} + {_bonus_peluang}
+                
+                chance of {_total_peluang}%:
+                    drop 1 of {@item_hadiah} at event-location
+                    send title "&6&lLUCKY DROP!" with subtitle "&fHoki tingkat dewa! &7(Peluang: &e%{_total_peluang}%&e%%&7)" to player for 3 seconds
+                    play sound "entity.player.levelup" to player
