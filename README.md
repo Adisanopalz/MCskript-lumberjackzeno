@@ -18,10 +18,13 @@ Skript ini menyulap kegiatan menebang pohon di Minecraft menjadi pengalaman RPG 
 * `/lj stats` : Melihat statistik Lumberjack diri sendiri (Level, EXP, Gelar, Total Kayu).
 * `/lj stats <nama_pemain>` : Melihat statistik Lumberjack milik pemain lain (berlaku untuk pemain offline maupun online).
 
-  <img width="645" height="187" alt="{3D143673-C7F8-420C-B660-7370E5EF4872}" src="https://github.com/user-attachments/assets/7b27666f-6f5b-49fd-a039-94183d9b0148" />
 
-https://www.youtube.com/@Adisanopalz
-https://id.namemc.com/profile/Sanopalz.1
+🌟 Credits & Acknowledgements
+Ide & Konsep Asli: [sanopalz](https://www.youtube.com/@Adisanopalz) |[ Profil NameMC](https://id.namemc.com/profile/Sanopalz.1)
+
+Pengembangan Skript: Dibantu oleh Gemini.
+
+Testing & Dukungan Komunitas: Terima kasih sebesar-besarnya kepada seluruh pemain setia Kazeno SMP yang ikut meramaikan, memberikan masukan, dan mengetes fitur ini secara langsung di in-game!
 
 ## ⚙️ Persyaratan (Requirements)
 
